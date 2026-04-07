@@ -76,3 +76,40 @@ func (s *Store) InsertLocation(ctx context.Context, loc VehicleLocation) error {
 	}
 	return nil
 }
+
+// geofenceQuery uses ST_DWithin to check whether a vehicle's last known point
+// falls within radiusMeters of a target coordinate.
+// ST_MakePoint($1, $2) = target (lng, lat)
+// ST_MakePoint($3, $4) = vehicle (lng, lat)
+// Both cast to GEOGRAPHY so that $5 is interpreted in metres.
+const geofenceQuery = `
+SELECT EXISTS (
+	SELECT 1
+	FROM (SELECT 1) AS _
+	WHERE ST_DWithin(
+		ST_MakePoint($1, $2)::geography,
+		ST_MakePoint($3, $4)::geography,
+		$5
+	)
+)`
+
+// IsWithinGeofence returns true if loc is within radiusMeters of (targetLat, targetLng).
+func (s *Store) IsWithinGeofence(
+	ctx context.Context,
+	loc VehicleLocation,
+	targetLat, targetLng float64,
+	radiusMeters float64,
+) (bool, error) {
+	var within bool
+	err := s.pool.QueryRow(ctx, geofenceQuery,
+		targetLng,    // $1 target longitude
+		targetLat,    // $2 target latitude
+		loc.Lng,      // $3 vehicle longitude
+		loc.Lat,      // $4 vehicle latitude
+		radiusMeters, // $5 radius in metres
+	).Scan(&within)
+	if err != nil {
+		return false, fmt.Errorf("geofence query failed: %w", err)
+	}
+	return within, nil
+}

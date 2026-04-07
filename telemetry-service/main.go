@@ -10,11 +10,13 @@ import (
 
 	"github.com/fleet-track-bs/telemetry-service/config"
 	"github.com/fleet-track-bs/telemetry-service/internal/db"
+	"github.com/fleet-track-bs/telemetry-service/internal/geofence"
 	"github.com/fleet-track-bs/telemetry-service/internal/mqtt"
+	"github.com/fleet-track-bs/telemetry-service/internal/rabbitmq"
 )
 
 func main() {
-	// -- Structured logger (JSON in prod, text for dev) ---------------------
+	// -- Structured logger (text for dev; swap to JSON handler for prod) ----
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
 	}))
@@ -29,7 +31,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// -- Connect to PostgreSQL via pgxpool -----------------------------------
+	// -- Connect to PostgreSQL -----------------------------------------------
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	store, err := db.NewPool(ctx, cfg.DatabaseURL)
 	cancel()
@@ -43,8 +45,31 @@ func main() {
 	}()
 	logger.Info("connected to PostgreSQL")
 
+	// -- Connect to RabbitMQ ------------------------------------------------
+	publisher, err := rabbitmq.NewPublisher(cfg.RabbitMQURL, cfg.GeofenceExchange, logger)
+	if err != nil {
+		logger.Error("failed to connect to RabbitMQ", "err", err)
+		os.Exit(1)
+	}
+	defer publisher.Close()
+
+	// -- Build geofence checker --------------------------------------------
+	checker := geofence.NewChecker(
+		store,
+		publisher,
+		logger,
+		cfg.GeofenceTargetLat,
+		cfg.GeofenceTargetLng,
+		cfg.GeofenceRadiusM,
+	)
+	logger.Info("geofence checker configured",
+		"target_lat", cfg.GeofenceTargetLat,
+		"target_lng", cfg.GeofenceTargetLng,
+		"radius_m", cfg.GeofenceRadiusM,
+	)
+
 	// -- Connect to MQTT broker & subscribe ---------------------------------
-	subscriber, err := mqtt.NewSubscriber(cfg.MQTTBroker, cfg.MQTTClientID, store, logger)
+	subscriber, err := mqtt.NewSubscriber(cfg.MQTTBroker, cfg.MQTTClientID, store, checker, logger)
 	if err != nil {
 		logger.Error("failed to connect to MQTT broker", "err", err)
 		os.Exit(1)
@@ -56,14 +81,12 @@ func main() {
 	}
 
 	// -- Graceful shutdown --------------------------------------------------
-	// Block until we receive an OS signal (Ctrl+C / SIGTERM from Docker/k8s)
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 
 	sig := <-quit
 	logger.Info("shutdown signal received", "signal", sig)
 
-	// Give in-flight MQTT message handlers a moment to finish
 	logger.Info("draining in-flight messages...")
 	time.Sleep(1 * time.Second)
 

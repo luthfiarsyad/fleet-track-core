@@ -10,6 +10,7 @@ import (
 	pahomqtt "github.com/eclipse/paho.mqtt.golang"
 
 	"github.com/fleet-track-bs/telemetry-service/internal/db"
+	"github.com/fleet-track-bs/telemetry-service/internal/geofence"
 )
 
 // locationPayload mirrors the JSON structure published by vehicle clients.
@@ -23,13 +24,19 @@ type locationPayload struct {
 
 // Subscriber manages an MQTT client that listens for vehicle location messages.
 type Subscriber struct {
-	client pahomqtt.Client
-	store  *db.Store
-	logger *slog.Logger
+	client  pahomqtt.Client
+	store   *db.Store
+	checker *geofence.Checker
+	logger  *slog.Logger
 }
 
 // NewSubscriber creates and connects a new MQTT subscriber.
-func NewSubscriber(brokerURL, clientID string, store *db.Store, logger *slog.Logger) (*Subscriber, error) {
+func NewSubscriber(
+	brokerURL, clientID string,
+	store *db.Store,
+	checker *geofence.Checker,
+	logger *slog.Logger,
+) (*Subscriber, error) {
 	opts := pahomqtt.NewClientOptions().
 		AddBroker(brokerURL).
 		SetClientID(clientID).
@@ -51,9 +58,10 @@ func NewSubscriber(brokerURL, clientID string, store *db.Store, logger *slog.Log
 	}
 
 	return &Subscriber{
-		client: client,
-		store:  store,
-		logger: logger,
+		client:  client,
+		store:   store,
+		checker: checker,
+		logger:  logger,
 	}, nil
 }
 
@@ -97,6 +105,7 @@ func (s *Subscriber) handleMessage(_ pahomqtt.Client, msg pahomqtt.Message) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// 1. Persist location to PostgreSQL
 	if err := s.store.InsertLocation(ctx, loc); err != nil {
 		s.logger.Error("failed to persist vehicle location",
 			"vehicle_id", loc.VehicleID,
@@ -111,4 +120,7 @@ func (s *Subscriber) handleMessage(_ pahomqtt.Client, msg pahomqtt.Message) {
 		"lng", loc.Lng,
 		"ts", loc.Timestamp,
 	)
+
+	// 2. Check geofence — publishes RabbitMQ alert if within radius
+	s.checker.Check(context.Background(), loc)
 }
