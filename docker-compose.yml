@@ -36,6 +36,16 @@ services:
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
 
+  query-service:
+    build: ./query-service
+    container_name: query-service
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgres://postgres:password@postgres:5432/fleet_track
+    depends_on:
+      - postgres
+
 volumes:
   postgres_data:
   rabbitmq_data:
