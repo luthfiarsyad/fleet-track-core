@@ -13,6 +13,12 @@ CREATE TABLE IF NOT EXISTS vehicle_locations (
 -- Create a GIST index on the location column for high-speed spatial queries
 CREATE INDEX IF NOT EXISTS idx_vehicle_locations_location ON vehicle_locations USING GIST (location);
 
+-- Composite index to optimize "latest location per vehicle" queries
+CREATE INDEX IF NOT EXISTS idx_vehicle_locations_vid_ts ON vehicle_locations (vehicle_id, created_at DESC);
+
+-- Index for temporal range queries (GET /history)
+CREATE INDEX IF NOT EXISTS idx_vehicle_locations_ts ON vehicle_locations (created_at);
+
 -- =====================================================================
 -- SAMPLE QUERIES
 -- =====================================================================
