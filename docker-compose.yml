@@ -3,51 +3,87 @@ version: '3.8'
 services:
   postgres:
     image: postgis/postgis:16-3.4
-    container_name: postgres
+    container_name: fleet_postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: fleet
+      POSTGRES_PASSWORD: fleet_secret
       POSTGRES_DB: fleet_track
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01_init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleet -d fleet_track"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   rabbitmq:
-    image: rabbitmq:3-management
-    container_name: rabbitmq
+    image: rabbitmq:3-management-alpine
+    container_name: fleet_rabbitmq
+    restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_USER: fleet
+      RABBITMQ_DEFAULT_PASS: fleet_secret
     ports:
       - "5672:5672"
       - "15672:15672"
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
 
   mosquitto:
-    image: eclipse-mosquitto:latest
-    container_name: mosquitto
+    image: eclipse-mosquitto:2
+    container_name: fleet_mosquitto
+    restart: unless-stopped
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
-      - mosquitto_data:/mosquitto/data
-      - mosquitto_log:/mosquitto/log
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
 
-  query-service:
-    build: ./query-service
-    container_name: query-service
+  api:
+    build:
+      context: .
+      dockerfile: ./build/api/Dockerfile
+    container_name: fleet_api
+    restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
-      - DATABASE_URL=postgres://postgres:password@postgres:5432/fleet_track
+      - DATABASE_URL=postgres://fleet:fleet_secret@postgres:5432/fleet_track
+      - PORT=8080
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+
+  ingestor:
+    build:
+      context: .
+      dockerfile: ./build/ingestor/Dockerfile
+    container_name: fleet_ingestor
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgres://fleet:fleet_secret@postgres:5432/fleet_track
+      - RABBITMQ_URL=amqp://fleet:fleet_secret@rabbitmq:5672/
+      - MQTT_BROKER_URL=tcp://mosquitto:1883
+      - MQTT_CLIENT_ID=fleet-ingestor
+      - MQTT_TOPIC=fleet/vehicle/+/location
+      - GEOFENCE_EXCHANGE=geofence_alerts
+      - GEOFENCE_LAT=-6.1754
+      - GEOFENCE_LNG=106.8272
+      - GEOFENCE_RADIUS_M=50
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   postgres_data:
   rabbitmq_data:
-  mosquitto_data:
-  mosquitto_log:

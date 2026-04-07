@@ -1,0 +1,21 @@
+# Compiled binaries
+/api
+/ingestor
+*.exe
+
+# Go test cache & coverage
+*.out
+*.test
+
+# Environment files
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
