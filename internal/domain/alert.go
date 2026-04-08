@@ -2,20 +2,22 @@ package domain
 
 import (
 	"context"
-	"time"
 )
 
-// GeofenceAlert is the event emitted when a vehicle breaches a geofence boundary.
+// GeofenceAlert matches the Transjakarta technical test specification.
 type GeofenceAlert struct {
-	VehicleID string    `json:"vehicle_id"`
-	Lat       float64   `json:"lat"`
-	Lng       float64   `json:"lng"`
-	Timestamp time.Time `json:"timestamp"`
-	Event     string    `json:"event"`
+	VehicleID string            `json:"vehicle_id"`
+	Event     string            `json:"event"` // e.g., "geofence_entry"
+	Location  LocationSubStruct `json:"location"`
+	Timestamp int64             `json:"timestamp"`
+}
+
+type LocationSubStruct struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
 }
 
 // AlertPublisher defines the contract for publishing geofence breach events.
-// The queue package fulfils this interface.
 type AlertPublisher interface {
 	Publish(ctx context.Context, alert GeofenceAlert) error
 	Close() error

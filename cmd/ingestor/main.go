@@ -36,10 +36,10 @@ func loadConfig() (config, error) {
 	cfg := config{
 		databaseURL:      os.Getenv("DATABASE_URL"),
 		rabbitMQURL:      os.Getenv("RABBITMQ_URL"),
-		geofenceExchange: envOr("GEOFENCE_EXCHANGE", "geofence_alerts"),
+		geofenceExchange: envOr("GEOFENCE_EXCHANGE", "fleet.events"),
 		mqttBrokerURL:    envOr("MQTT_BROKER_URL", "tcp://localhost:1883"),
 		mqttClientID:     envOr("MQTT_CLIENT_ID", "fleet-ingestor"),
-		mqttTopic:        envOr("MQTT_TOPIC", "fleet/vehicle/+/location"),
+		mqttTopic:        envOr("MQTT_TOPIC", "/fleet/vehicle/+/location"),
 		geofenceLat:      mustFloat("GEOFENCE_LAT", -6.1754),
 		geofenceLng:      mustFloat("GEOFENCE_LNG", 106.8272),
 		geofenceRadiusM:  mustFloat("GEOFENCE_RADIUS_M", 50),

@@ -73,14 +73,26 @@ services:
       - RABBITMQ_URL=amqp://fleet:fleet_secret@rabbitmq:5672/
       - MQTT_BROKER_URL=tcp://mosquitto:1883
       - MQTT_CLIENT_ID=fleet-ingestor
-      - MQTT_TOPIC=fleet/vehicle/+/location
-      - GEOFENCE_EXCHANGE=geofence_alerts
+      - MQTT_TOPIC=/fleet/vehicle/+/location
+      - GEOFENCE_EXCHANGE=fleet.events
       - GEOFENCE_LAT=-6.1754
       - GEOFENCE_LNG=106.8272
       - GEOFENCE_RADIUS_M=50
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: ./build/worker/Dockerfile
+    container_name: fleet_worker
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_URL=amqp://fleet:fleet_secret@rabbitmq:5672/
+    depends_on:
       rabbitmq:
         condition: service_healthy
 

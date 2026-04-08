@@ -1,21 +1,26 @@
-# Compiled binaries
-/api
-/ingestor
-*.exe
+# Binaries
+bin/
+ingestor
+api
+worker
+mock_sim
+main
 
-# Go test cache & coverage
-*.out
-*.test
-
-# Environment files
+# Environment
 .env
-.env.*
 
-# IDE
-.idea/
+# Dependencies
+vendor/
+
+# IDEs
 .vscode/
-*.swp
+.idea/
 
 # OS
 .DS_Store
-Thumbs.db
+
+# Docker
+.docker/
+pgdata/
+rabbitmq_data/
+mosquitto_data/

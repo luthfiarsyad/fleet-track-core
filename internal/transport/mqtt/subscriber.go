@@ -17,10 +17,10 @@ import (
 // locationPayload is the expected JSON format from vehicle publishers.
 // Example: {"id":"V1","lat":-6.17,"lng":106.82,"ts":1672531200}
 type locationPayload struct {
-	ID  string  `json:"id"`
-	Lat float64 `json:"lat"`
-	Lng float64 `json:"lng"`
-	Ts  int64   `json:"ts"` // Unix epoch seconds
+	VehicleID string  `json:"vehicle_id"`
+	Lat       float64 `json:"latitude"`
+	Lng       float64 `json:"longitude"`
+	Ts        int64   `json:"timestamp"` // Unix epoch seconds
 }
 
 // Subscriber manages a Paho MQTT client and routes incoming location messages
@@ -88,7 +88,7 @@ func (s *Subscriber) handleMessage(_ paho.Client, msg paho.Message) {
 	}
 
 	loc := domain.VehicleLocation{
-		VehicleID: p.ID,
+		VehicleID: p.VehicleID,
 		Lat:       p.Lat,
 		Lng:       p.Lng,
 		Timestamp: time.Unix(p.Ts, 0).UTC(),

@@ -51,6 +51,8 @@ func (s *locationService) Ingest(ctx context.Context, loc domain.VehicleLocation
 		return fmt.Errorf("service: ingest: %w", err)
 	}
 
+	s.log.Info("location persisted", "vehicle_id", loc.VehicleID, "lat", loc.Lat, "lng", loc.Lng)
+
 	within, err := s.repo.IsWithinGeofence(ctx, loc, s.geofence)
 	if err != nil {
 		// Log and continue — location is already persisted.
@@ -73,10 +75,12 @@ func (s *locationService) Ingest(ctx context.Context, loc domain.VehicleLocation
 
 	alert := domain.GeofenceAlert{
 		VehicleID: loc.VehicleID,
-		Lat:       loc.Lat,
-		Lng:       loc.Lng,
-		Timestamp: loc.Timestamp,
-		Event:     "GEOFENCE_ENTERED",
+		Event:     "geofence_entry",
+		Location: domain.LocationSubStruct{
+			Latitude:  loc.Lat,
+			Longitude: loc.Lng,
+		},
+		Timestamp: loc.Timestamp.Unix(),
 	}
 
 	if err := s.publisher.Publish(ctx, alert); err != nil {

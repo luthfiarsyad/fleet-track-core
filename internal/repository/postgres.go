@@ -51,38 +51,25 @@ func NewRepository(pool *pgxpool.Pool) domain.LocationRepository {
 
 // ST_MakePoint(lng, lat) — PostGIS convention is (x=longitude, y=latitude)
 const saveQuery = `
-INSERT INTO vehicle_locations (vehicle_id, location, created_at)
-VALUES ($1, ST_MakePoint($3, $2)::geography, $4)`
+INSERT INTO vehicle_locations (vehicle_id, latitude, longitude, timestamp)
+VALUES ($1, $2, $3, $4)`
 
-// Composite index (vehicle_id, created_at DESC) makes this an index-only scan.
 const latestQuery = `
-SELECT id,
-       vehicle_id,
-       ST_Y(location::geometry) AS lat,
-       ST_X(location::geometry) AS lng,
-       created_at
+SELECT id, vehicle_id, latitude, longitude, timestamp
 FROM   vehicle_locations
 WHERE  vehicle_id = $1
-ORDER  BY created_at DESC
+ORDER  BY timestamp DESC
 LIMIT  1`
 
-// Uses idx_vl_created_at for the time range; vehicle_id filter is optional.
-// Result is capped at 500 rows to protect against unbounded memory allocation.
 const historyQuery = `
-SELECT id,
-       vehicle_id,
-       ST_Y(location::geometry) AS lat,
-       ST_X(location::geometry) AS lng,
-       created_at
+SELECT id, vehicle_id, latitude, longitude, timestamp
 FROM   vehicle_locations
 WHERE  ($1::varchar IS NULL OR vehicle_id = $1)
-  AND  created_at >= $2
-  AND  created_at <= $3
-ORDER  BY created_at ASC
+  AND  timestamp >= $2
+  AND  timestamp <= $3
+ORDER  BY timestamp ASC
 LIMIT  500`
 
-// ST_DWithin on GEOGRAPHY automatically interprets the radius in metres.
-// GIST index (idx_vl_location_gist) makes this sub-millisecond for 50m queries.
 const geofenceQuery = `
 SELECT EXISTS (
     SELECT 1

@@ -5,6 +5,7 @@ package handler
 import (
 	"errors"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -29,8 +30,10 @@ func NewHandler(svc service.LocationService, log *slog.Logger) *Handler {
 // RegisterRoutes attaches all routes to the Fiber app.
 func (h *Handler) RegisterRoutes(app *fiber.App) {
 	app.Get("/health", h.health)
-	app.Get("/location/:id", h.getLatest)
-	app.Get("/history", h.getHistory)
+	
+	v1 := app.Group("/vehicles")
+	v1.Get("/:id/location", h.getLatest)
+	v1.Get("/:id/history", h.getHistory)
 }
 
 // health handles GET /health
@@ -62,23 +65,22 @@ func (h *Handler) getLatest(c fiber.Ctx) error {
 // vehicle_id is optional — omit to query across all vehicles.
 // Results are capped at 500 rows server-side.
 func (h *Handler) getHistory(c fiber.Ctx) error {
-	vehicleID := c.Query("vehicle_id") // optional
-
-	startStr := c.Query("start")
-	endStr := c.Query("end")
-	if startStr == "" || endStr == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "query params 'start' and 'end' are required (RFC3339 format)")
+	vehicleID := c.Params("id")
+	if vehicleID == "" {
+		vehicleID = c.Query("vehicle_id")
 	}
 
-	start, err := time.Parse(time.RFC3339, startStr)
+	startSec, err := strconv.ParseInt(c.Query("start"), 10, 64)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid 'start' timestamp: must be RFC3339")
+		return fiber.NewError(fiber.StatusBadRequest, "invalid 'start' timestamp (must be unix epoch)")
 	}
+	start := time.Unix(startSec, 0)
 
-	end, err := time.Parse(time.RFC3339, endStr)
+	endSec, err := strconv.ParseInt(c.Query("end"), 10, 64)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid 'end' timestamp: must be RFC3339")
+		return fiber.NewError(fiber.StatusBadRequest, "invalid 'end' timestamp (must be unix epoch)")
 	}
+	end := time.Unix(endSec, 0)
 
 	if end.Before(start) {
 		return fiber.NewError(fiber.StatusBadRequest, "'end' must be after 'start'")
