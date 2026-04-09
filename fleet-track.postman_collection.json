@@ -119,7 +119,7 @@
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "{{base_url}}/vehicles/:vehicle_id/history?start=2024-05-01T00:00:00Z&end=2024-05-02T00:00:00Z",
+					"raw": "{{base_url}}/vehicles/:vehicle_id/history?start=1715000000&end=2000000000",
 					"host": [
 						"{{base_url}}"
 					],
@@ -131,11 +131,13 @@
 					"query": [
 						{
 							"key": "start",
-							"value": "2024-05-01T00:00:00Z"
+							"value": "1715000000",
+							"description": "Unix Timestamp (e.g. 1715000000)"
 						},
 						{
 							"key": "end",
-							"value": "2024-05-02T00:00:00Z"
+							"value": "2000000000",
+							"description": "Unix Timestamp (e.g. 2000000000)"
 						}
 					],
 					"variable": [
@@ -153,7 +155,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "{{base_url}}/vehicles/:vehicle_id/history?start=2024-05-01T00:00:00Z&end=2024-05-02T00:00:00Z",
+							"raw": "{{base_url}}/vehicles/:vehicle_id/history?start=1715000000&end=2000000000",
 							"host": [
 								"{{base_url}}"
 							],
@@ -165,11 +167,11 @@
 							"query": [
 								{
 									"key": "start",
-									"value": "2024-05-01T00:00:00Z"
+									"value": "1715000000"
 								},
 								{
 									"key": "end",
-									"value": "2024-05-02T00:00:00Z"
+									"value": "2000000000"
 								}
 							],
 							"variable": [
@@ -190,7 +192,7 @@
 						}
 					],
 					"cookie": [],
-					"body": "[\n    {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"vehicle_id\": \"B1234XYZ\",\n        \"lat\": -6.2088,\n        \"lng\": 106.8456,\n        \"timestamp\": \"2024-05-01T12:00:00Z\"\n    },\n    {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440002\",\n        \"vehicle_id\": \"B1234XYZ\",\n        \"lat\": -6.2089,\n        \"lng\": 106.8457,\n        \"timestamp\": \"2024-05-01T12:01:00Z\"\n    }\n]"
+					"body": "[\n    {\n        \"id\": \"550e8400-e29b-41d4-a716-446655440001\",\n        \"vehicle_id\": \"B1234XYZ\",\n        \"lat\": -6.2088,\n        \"lng\": 106.8456,\n        \"timestamp\": \"2024-05-01T12:00:00Z\"\n    }\n]"
 				}
 			]
 		}
@@ -198,7 +200,7 @@
 	"variable": [
 		{
 			"key": "base_url",
-			"value": "http://localhost:3000",
+			"value": "http://localhost:8080",
 			"type": "string"
 		}
 	]
